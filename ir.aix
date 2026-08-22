@@ -1,0 +1,305 @@
+package com.example.consumerir;
+
+import android.app.Activity;
+import android.content.Context;
+import android.hardware.ConsumerIrManager;
+
+import com.google.appinventor.components.annotations.DesignerComponent;
+import com.google.appinventor.components.annotations.SimpleEvent;
+import com.google.appinventor.components.annotations.SimpleFunction;
+import com.google.appinventor.components.annotations.SimpleObject;
+import com.google.appinventor.components.annotations.PropertyCategory;
+import com.google.appinventor.components.runtime.AndroidNonvisibleComponent;
+import com.google.appinventor.components.runtime.ComponentContainer;
+import com.google.appinventor.components.runtime.EventDispatcher;
+
+@DesignerComponent(
+        version = 1,
+        description = "Consumer IR transmitter extension for MIT App Inventor.",
+        category = com.google.appinventor.components.common.ComponentCategory.EXTENSION,
+        nonVisible = true,
+        iconName = "images/extension.png"
+)
+@SimpleObject(external = true)
+public class ConsumerIR extends AndroidNonvisibleComponent {
+
+    private final Activity activity;
+    private final ConsumerIrManager consumerIrManager;
+
+    public ConsumerIR(ComponentContainer container) {
+        super(container.$form());
+
+        activity = container.$context();
+
+        consumerIrManager =
+                (ConsumerIrManager) activity.getSystemService(
+                        Context.CONSUMER_IR_SERVICE
+                );
+    }
+
+    @SimpleFunction(
+            description = "Returns true if the device has a built-in IR transmitter."
+    )
+    public boolean HasIR() {
+        return consumerIrManager != null
+                && consumerIrManager.hasIrEmitter();
+    }
+
+    @SimpleFunction(
+            description = "Transmits an IR pattern using the specified carrier frequency."
+    )
+    public void Transmit(int frequency, int[] pattern) {
+
+        if (consumerIrManager == null) {
+            ErrorOccurred("Consumer IR service is not available.");
+            return;
+        }
+
+        if (!consumerIrManager.hasIrEmitter()) {
+            ErrorOccurred("This device does not have an IR transmitter.");
+            return;
+        }
+
+        if (frequency <= 0) {
+            ErrorOccurred("Invalid carrier frequency.");
+            return;
+        }
+
+        if (pattern == null || pattern.length == 0) {
+            ErrorOccurred("IR pattern is empty.");
+            return;
+        }
+
+        try {
+            ConsumerIrManager.CarrierFrequencyRange[] ranges =
+                    consumerIrManager.getCarrierFrequencies();
+
+            boolean supported = false;
+
+            if (ranges != null) {
+                for (ConsumerIrManager.CarrierFrequencyRange range : ranges) {
+
+                    if (frequency >= range.getMinFrequency()
+                            && frequency <= range.getMaxFrequency()) {
+
+                        supported = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!supported) {
+                ErrorOccurred(
+                        "Carrier frequency is not supported: "
+                                + frequency + " Hz"
+                );
+                return;
+            }
+
+            consumerIrManager.transmit(frequency, pattern);
+
+            TransmissionComplete();
+
+        } catch (Exception e) {
+            ErrorOccurred(
+                    "IR transmission failed: "
+                            + e.getMessage()
+            );
+        }
+    }
+
+    @SimpleFunction(
+            description = "Transmits an IR pattern supplied as a comma-separated string."
+    )
+    public void TransmitPattern(int frequency, String pattern) {
+
+        if (pattern == null || pattern.trim().isEmpty()) {
+            ErrorOccurred("Pattern is empty.");
+            return;
+        }
+
+        try {
+
+            String[] values = pattern.split(",");
+
+            int[] timings = new int[values.length];
+
+            for (int i = 0; i < values.length; i++) {
+
+                String value = values[i].trim();
+
+                timings[i] = Integer.parseInt(value);
+
+                if (timings[i] <= 0) {
+                    ErrorOccurred(
+                            "Invalid timing at position "
+                                    + i
+                    );
+                    return;
+                }
+            }
+
+            Transmit(frequency, timings);
+
+        } catch (NumberFormatException e) {
+
+            ErrorOccurred(
+                    "Pattern contains an invalid number."
+            );
+        }
+    }
+
+    @SimpleFunction(
+            description = "Returns the number of supported IR carrier frequency ranges."
+    )
+    public int GetCarrierFrequencyCount() {
+
+        if (consumerIrManager == null
+                || !consumerIrManager.hasIrEmitter()) {
+
+            return 0;
+        }
+
+        try {
+
+            ConsumerIrManager.CarrierFrequencyRange[] ranges =
+                    consumerIrManager.getCarrierFrequencies();
+
+            if (ranges == null) {
+                return 0;
+            }
+
+            return ranges.length;
+
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    @SimpleFunction(
+            description = "Returns the minimum frequency of a supported range."
+    )
+    public int GetMinimumFrequency(int index) {
+
+        if (consumerIrManager == null
+                || !consumerIrManager.hasIrEmitter()) {
+
+            return 0;
+        }
+
+        try {
+
+            ConsumerIrManager.CarrierFrequencyRange[] ranges =
+                    consumerIrManager.getCarrierFrequencies();
+
+            if (ranges == null
+                    || index < 0
+                    || index >= ranges.length) {
+
+                return 0;
+            }
+
+            return ranges[index].getMinFrequency();
+
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    @SimpleFunction(
+            description = "Returns the maximum frequency of a supported range."
+    )
+    public int GetMaximumFrequency(int index) {
+
+        if (consumerIrManager == null
+                || !consumerIrManager.hasIrEmitter()) {
+
+            return 0;
+        }
+
+        try {
+
+            ConsumerIrManager.CarrierFrequencyRange[] ranges =
+                    consumerIrManager.getCarrierFrequencies();
+
+            if (ranges == null
+                    || index < 0
+                    || index >= ranges.length) {
+
+                return 0;
+            }
+
+            return ranges[index].getMaxFrequency();
+
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    @SimpleFunction(
+            description = "Returns all supported carrier frequency ranges as text."
+    )
+    public String GetCarrierFrequencies() {
+
+        if (consumerIrManager == null
+                || !consumerIrManager.hasIrEmitter()) {
+
+            return "";
+        }
+
+        try {
+
+            ConsumerIrManager.CarrierFrequencyRange[] ranges =
+                    consumerIrManager.getCarrierFrequencies();
+
+            if (ranges == null || ranges.length == 0) {
+                return "";
+            }
+
+            StringBuilder result = new StringBuilder();
+
+            for (int i = 0; i < ranges.length; i++) {
+
+                if (i > 0) {
+                    result.append(",");
+                }
+
+                result.append(
+                        ranges[i].getMinFrequency()
+                );
+
+                result.append("-");
+
+                result.append(
+                        ranges[i].getMaxFrequency()
+                );
+            }
+
+            return result.toString();
+
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    @SimpleEvent(
+            description = "Triggered when an IR transmission completes."
+    )
+    public void TransmissionComplete() {
+        EventDispatcher.dispatchEvent(
+                this,
+                "TransmissionComplete"
+        );
+    }
+
+    @SimpleEvent(
+            description = "Triggered when an error occurs."
+    )
+    public void ErrorOccurred(String message) {
+        EventDispatcher.dispatchEvent(
+                this,
+                "ErrorOccurred",
+                message
+        );
+    }
+}
